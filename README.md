@@ -13,13 +13,11 @@ The app is served on `0.0.0.0:3000`. The same command builds the production asse
 
 ## Deploy to GitHub Pages
 
-Push to `main` to build the app with Vite and deploy the `dist` directory to GitHub Pages. The repository uses a project-site base path, so bundled assets load from `/Thirdwaveinsurance/`.
+Push to `main` to build the app with Vite and deploy the `dist` directory to GitHub Pages. The repository uses a project-site base path, so bundled assets load from `/Thirdwaveinsurance/`. The build connects application submissions to `https://thirdwaveinsurance-api.onrender.com`.
 
 ## Application submissions
 
-The application form posts to the same-origin `/api/insurance-applications` endpoint. Documents are limited to PDF, JPG, JPEG, or PNG files up to 5 MB each. Submission records are stored outside the public assets directory in `.arena/insurance-applications`.
-
-GitHub Pages serves only static files and cannot run this Express endpoint. Quote comparison works on Pages, but application submissions require the Express server to be hosted separately.
+GitHub Pages is static hosting, so the Express API runs separately on Render. Create the Render service from `render.yaml`; it uses a persistent disk for application uploads. The form accepts PDF, JPG, JPEG, or PNG documents up to 5 MB each. For local development, the API stores submissions in `.arena/insurance-applications`.
 
 ## Main files
 

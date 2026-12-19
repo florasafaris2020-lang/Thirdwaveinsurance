@@ -136,6 +136,7 @@ function buildBodyIndex(source) {
 
 const carBodyIndex = buildBodyIndex(vehicleData.carModelBodyTypes);
 const motorcycleBodyIndex = buildBodyIndex(vehicleData.motorcycleModelBodyTypes);
+const applicationApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 function initialForm() {
   const cover = 'commercial';
@@ -398,7 +399,7 @@ export default function App() {
 
     setSubmitting(true);
     try {
-      const response = await fetch('/api/insurance-applications', { method: 'POST', body: data });
+      const response = await fetch(`${applicationApiBaseUrl}/api/insurance-applications`, { method: 'POST', body: data });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || 'The application could not be saved.');
       setApplicationResult(result);

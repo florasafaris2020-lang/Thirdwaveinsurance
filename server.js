@@ -9,12 +9,34 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const distPath = path.join(__dirname, 'dist');
-const runtimePath = path.join(__dirname, '.arena', 'insurance-applications');
+const runtimePath = process.env.UPLOAD_DIR || path.join(__dirname, '.arena', 'insurance-applications');
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
 fs.mkdirSync(runtimePath, { recursive: true });
 
 app.disable('x-powered-by');
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (!origin) return next();
+  if (!allowedOrigins.has(origin)) return res.status(403).json({ ok: false, error: 'Origin not allowed.' });
+
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    return res.status(204).end();
+  }
+  return next();
+});
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+app.get('/health', (req, res) => res.status(200).json({ ok: true }));
 
 const allowedExtensions = new Set(['.pdf', '.jpg', '.jpeg', '.png']);
 const storage = multer.diskStorage({
