@@ -137,6 +137,7 @@ function buildBodyIndex(source) {
 const carBodyIndex = buildBodyIndex(vehicleData.carModelBodyTypes);
 const motorcycleBodyIndex = buildBodyIndex(vehicleData.motorcycleModelBodyTypes);
 const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xgaylqeg';
+const WHATSAPP_NUMBER = '254101490036';
 
 function initialForm() {
   const cover = 'commercial';
@@ -218,6 +219,42 @@ function QuoteCard({ quote, lowest, selected, onSelect }) {
   );
 }
 
+function QuotePaymentDetails({ quote, form, certificate, endDate }) {
+  const vehicleMake = form.vehicleMake === 'Other' ? form.vehicleMakeOther : form.vehicleMake;
+  const vehicleModel = form.vehicleModel === 'Other' ? form.vehicleModelOther : form.vehicleModel;
+  const message = [
+    'Hello, I would like to proceed with this motor insurance quote.',
+    `Insured: ${form.insuredName || 'Not provided'}`,
+    `Insurer: ${quote.insurerName}`,
+    `Cover: ${quote.coverLabel}`,
+    `Class: ${quote.vehicleClass}`,
+    `Certificate: ${certificate}`,
+    `Vehicle: ${[form.vehicleNumber, vehicleMake, vehicleModel].filter(Boolean).join(' ') || 'Details to follow'}`,
+    `Cover period: ${form.startDate || '—'} to ${endDate || '—'}`,
+    `Estimated premium: ${formatMoney(quote.price)}`,
+    'Please confirm the final payable premium and payment instructions before I pay.',
+  ].join('\n');
+  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+
+  return (
+    <section className="quote-payment-card" id="quote-payment-details" aria-labelledby="quote-payment-title">
+      <span className="eyebrow">Your quote & payment</span>
+      <h3 id="quote-payment-title">{quote.insurerName}</h3>
+      <p className="quote-payment-cover">{quote.coverLabel} · {quote.vehicleClass}</p>
+      <div className="quote-payment-amount">{formatMoney(quote.price)}<small>estimated premium — final amount must be confirmed</small></div>
+      <div className="quote-payment-instructions">
+        <strong>M-Pesa Pochi la Biashara</strong>
+        <span>0721371381 · Account: S. LAKHANI</span>
+        <small>Please confirm the final amount with us before making payment.</small>
+      </div>
+      <a className="button button-whatsapp button-full" href={whatsappUrl} target="_blank" rel="noreferrer">
+        <Icon name="message" size={18} /> Send quote details on WhatsApp
+      </a>
+      <p className="quote-payment-note">WhatsApp will open with your quote details ready to send to 0101490036.</p>
+    </section>
+  );
+}
+
 export default function App() {
   const [form, setForm] = useState(initialForm);
   const [selectedInsurer, setSelectedInsurer] = useState('');
@@ -225,7 +262,6 @@ export default function App() {
   const [privateExtras, setPrivateExtras] = useState([]);
   const [commercialExtras, setCommercialExtras] = useState([]);
   const [status, setStatus] = useState(null);
-  const [quoteNotice, setQuoteNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const formRef = useRef(null);
 
@@ -260,10 +296,7 @@ export default function App() {
 
   const updateField = (field, value) => setForm((previous) => ({ ...previous, [field]: value }));
   const continueWithQuote = () => {
-    setQuoteNotice(`${selectedQuote.insurerName} selected. Complete the application details below to continue.`);
-    const insuredName = document.getElementById('insuredName');
-    insuredName?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    insuredName?.focus({ preventScroll: true });
+    document.getElementById('quote-payment-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const clearVehicleSelections = (previous) => ({
     ...previous,
@@ -361,7 +394,6 @@ export default function App() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setStatus(null);
-    setQuoteNotice('');
     const element = formRef.current;
     if (!element.checkValidity()) {
       element.reportValidity();
@@ -510,7 +542,6 @@ export default function App() {
           </div>
           <div className="quote-workspace">
             <form className="application-form" id="application-details" ref={formRef} onSubmit={handleSubmit} noValidate encType="multipart/form-data">
-              {quoteNotice && <div className="form-status info" role="status" aria-live="polite"><Icon name="info" size={19} /><span>{quoteNotice}</span></div>}
               <div className="form-section-title"><span>01</span><div><h3>Cover & certificate</h3><p>Certificate type is set automatically from your class.</p></div></div>
               <div className="field-grid">
                 <Field label="Insured Name" htmlFor="insuredName" required>
@@ -675,6 +706,7 @@ export default function App() {
 
             <aside className="results-column">
               <QuoteSummary selectedQuote={selectedQuote} form={form} certificate={certificate} endDate={endDate} onContinue={continueWithQuote} />
+              {selectedQuote && <QuotePaymentDetails quote={selectedQuote} form={form} certificate={certificate} endDate={endDate} />}
               <section className="results-panel" id="results">
                 <div className="results-panel-heading">
                   <div><span className="eyebrow">Live comparison</span><h2>Choose your insurer</h2></div>
