@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const distPath = path.join(__dirname, 'dist');
-const runtimePath = process.env.UPLOAD_DIR || path.join(__dirname, '.arena', 'insurance-applications');
+const runtimePath = path.join(__dirname, '.arena', 'insurance-applications');
 const allowedOrigins = new Set(
   (process.env.CORS_ORIGINS || '')
     .split(',')
@@ -21,7 +21,7 @@ fs.mkdirSync(runtimePath, { recursive: true });
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   const origin = req.get('Origin');
-  if (!origin) return next();
+  if (!origin || allowedOrigins.size === 0) return next();
   if (!allowedOrigins.has(origin)) return res.status(403).json({ ok: false, error: 'Origin not allowed.' });
 
   res.setHeader('Access-Control-Allow-Origin', origin);
