@@ -225,6 +225,7 @@ export default function App() {
   const [privateExtras, setPrivateExtras] = useState([]);
   const [commercialExtras, setCommercialExtras] = useState([]);
   const [status, setStatus] = useState(null);
+  const [quoteNotice, setQuoteNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const formRef = useRef(null);
 
@@ -259,8 +260,10 @@ export default function App() {
 
   const updateField = (field, value) => setForm((previous) => ({ ...previous, [field]: value }));
   const continueWithQuote = () => {
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    document.getElementById('insuredName')?.focus({ preventScroll: true });
+    setQuoteNotice(`${selectedQuote.insurerName} selected. Complete the application details below to continue.`);
+    const insuredName = document.getElementById('insuredName');
+    insuredName?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    insuredName?.focus({ preventScroll: true });
   };
   const clearVehicleSelections = (previous) => ({
     ...previous,
@@ -358,6 +361,7 @@ export default function App() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setStatus(null);
+    setQuoteNotice('');
     const element = formRef.current;
     if (!element.checkValidity()) {
       element.reportValidity();
@@ -506,6 +510,7 @@ export default function App() {
           </div>
           <div className="quote-workspace">
             <form className="application-form" id="application-details" ref={formRef} onSubmit={handleSubmit} noValidate encType="multipart/form-data">
+              {quoteNotice && <div className="form-status info" role="status" aria-live="polite"><Icon name="info" size={19} /><span>{quoteNotice}</span></div>}
               <div className="form-section-title"><span>01</span><div><h3>Cover & certificate</h3><p>Certificate type is set automatically from your class.</p></div></div>
               <div className="field-grid">
                 <Field label="Insured Name" htmlFor="insuredName" required>
