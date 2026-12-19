@@ -41,6 +41,10 @@ const iconPaths = {
   spark: ['m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z', 'm19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z'],
 };
 
+function publicAsset(path) {
+  return `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
+}
+
 function Icon({ name, size = 20, className = '' }) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -61,7 +65,7 @@ function CursorIcon({ size = 22 }) {
 function Brand({ footer = false }) {
   return (
     <div className={`brand ${footer ? 'brand-footer' : ''}`}>
-      <img src="/assets/3w-logo.jpg" alt="Third Wave Solutions 3W logo" />
+      <img src={publicAsset('/assets/3w-logo.jpg')} alt="Third Wave Solutions 3W logo" />
       <div className="brand-copy">
         <strong>Third Wave</strong>
         <span>Solutions</span>
@@ -181,7 +185,7 @@ function QuoteSummary({ selectedQuote, form, certificate, endDate }) {
         <span className="selected-pill"><Icon name="check" size={13} /> Selected</span>
       </div>
       <div className="summary-insurer">
-        <img src={selectedQuote.logo} alt="" />
+        <img src={publicAsset(selectedQuote.logo)} alt="" />
         <div><strong>{selectedQuote.insurerName}</strong><span>{selectedQuote.coverLabel}</span></div>
       </div>
       <div className="summary-price">{formatMoney(selectedQuote.price)}<small>estimated premium</small></div>
@@ -200,7 +204,7 @@ function QuoteCard({ quote, lowest, selected, onSelect }) {
     <article className={`quote-card ${lowest ? 'is-lowest' : ''} ${selected ? 'is-selected' : ''}`}>
       {lowest && <div className="lowest-flag"><CursorIcon size={19} /><span>Lowest price</span></div>}
       <div className="quote-card-top">
-        <div className="quote-logo"><img src={quote.logo} alt={`${quote.insurerName} logo`} /></div>
+        <div className="quote-logo"><img src={publicAsset(quote.logo)} alt={`${quote.insurerName} logo`} /></div>
         <div className="quote-insurer"><h3>{quote.insurerName}</h3><span>{quote.coverLabel} · {quote.vehicleClass}</span></div>
         {selected && <span className="quote-selected-check"><Icon name="check" size={16} /></span>}
       </div>
@@ -681,7 +685,7 @@ export default function App() {
           <div className="insurer-grid">
             {rateData.insurers.map((insurer) => (
               <button type="button" className={`insurer-card ${insurerFilter === insurer.id ? 'insurer-card-active' : ''}`} key={insurer.id} onClick={() => { setInsurerFilter(insurer.id); setSelectedInsurer(''); document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
-                <span className="insurer-logo"><img src={insurer.logo} alt={`${insurer.name} logo`} /></span>
+                <span className="insurer-logo"><img src={publicAsset(insurer.logo)} alt={`${insurer.name} logo`} /></span>
                 <span className="insurer-card-copy"><strong>{insurer.name}</strong><small>{availability[insurer.id].map((cover) => getCoverLabel(cover)).join(' · ') || 'Contact for cover options'}</small></span>
                 <Icon name="arrow" size={17} />
               </button>
@@ -709,7 +713,7 @@ export default function App() {
             <span className="eyebrow footer-eyebrow">Payment details</span>
             <h3>Lipa na M-Pesa <span>· Pochi la Biashara</span></h3>
             <div className="payment-card">
-              <img src="/assets/pochi-la-biashara.jpg" alt="Lipa na M-Pesa Pochi la Biashara payment details for S. Lakhani" />
+              <img src={publicAsset('/assets/pochi-la-biashara.jpg')} alt="Lipa na M-Pesa Pochi la Biashara payment details for S. Lakhani" />
               <div className="payment-text"><span>M-Pesa Pochi la Biashara</span><strong>0721371381</strong><small>Account: S. LAKHANI</small><small>Simple. Transparent. Honest. For You</small></div>
             </div>
           </div>
