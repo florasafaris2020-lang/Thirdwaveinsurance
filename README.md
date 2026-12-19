@@ -19,10 +19,33 @@ Push to `main` to build the app with Vite and deploy the `dist` directory to Git
 
 The application form emails its fields and required document uploads through Formspree (`https://formspree.io/f/xgaylqeg`). The recipient address and form upload settings are managed by that Formspree form. Documents are limited in the app to PDF, JPG, JPEG, or PNG files up to 5 MB each; Formspree's own plan limits also apply.
 
+### Store applications in the Supabase backend
+
+The backend in `supabase/` stores each application in a private Postgres table and keeps the uploaded documents in a private Storage bucket. The Edge Function validates the documents, saves them, and then forwards the application to Formspree so the email notification still works.
+
+Setup:
+
+1. Create a Supabase project.
+2. Install the Supabase CLI and sign in: `npx supabase login`.
+3. Link the project: `npx supabase link --project-ref <project-ref>`.
+4. Create the table and private bucket: `npx supabase db push`.
+5. Deploy the function: `npx supabase functions deploy insurance-applications`. Keep JWT verification on.
+6. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to `.env.local` for local builds. On GitHub, add the same names as Actions repository variables. Leave them empty to keep using Formspree only.
+7. Rebuild the site. Submitted applications and documents then go to Supabase first, followed by the Formspree email.
+
+Optional function secrets:
+
+- `ALLOWED_ORIGINS`: comma-separated browser origins. The default allows the GitHub Pages site and local Vite/preview ports. Add a custom domain here if one is used.
+- `FORMSPREE_ENDPOINT`: overrides the default Formspree notification URL.
+
+View saved applications in the Supabase Table Editor under `insurance_applications`. View documents in the private `insurance-documents` Storage bucket. Do not make the bucket public. Only the server-side service role key can read these records; keep that key out of the browser and out of the repository.
+
 ## Main files
 
 - `src/App.jsx` — page and form interface
 - `src/quoteEngine.js` — quote calculation and date helpers
 - `src/data.js` — insurer and rate-sheet data
 - `src/vehicleData.js` — dependent body type, make, and model catalog
-- `server.js` — local development server and application upload endpoint
+- `server.js` — local development server and local application upload endpoint
+- `supabase/migrations/` — database table and private storage bucket setup
+- `supabase/functions/insurance-applications/index.ts` — secure upload, storage, and email notification backend
