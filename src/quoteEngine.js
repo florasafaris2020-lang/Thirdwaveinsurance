@@ -199,6 +199,16 @@ function comprehensivePrice(rate, vehicleValue, extras) {
   return Math.ceil(base * PRICE_ADJUSTMENT + extras);
 }
 
+export function getPrivateExtrasTotal(selectedIds = []) {
+  const options = rateData.privateExtras.filter((item) => item.id !== 'none' && item.id !== 'bundle');
+  const selected = options.filter((item) => selectedIds.includes(item.id));
+  const bundle = rateData.privateExtras.find((item) => item.id === 'bundle');
+  const allSelected = options.length > 0 && options.every((item) => selectedIds.includes(item.id));
+  if (allSelected && bundle) return bundle.price;
+  if (selectedIds.includes('bundle') && bundle) return bundle.price;
+  return selected.reduce((sum, item) => sum + item.price, 0);
+}
+
 function withInsurer(rate, cover, vehicleClass, subclass, price, extra = {}) {
   const insurer = insurerById[rate.insurer];
   if (!insurer || price == null) return null;
@@ -265,9 +275,7 @@ export function calculateQuotes({
       .map((rate) => withInsurer(rate, cover, vehicleClass, subclass, rate.price))
       .filter(Boolean);
   } else if (cover === 'privateComp') {
-    const selectedExtras = rateData.privateExtras.filter((item) => item.id !== 'none' && privateExtras.includes(item.id));
-    const bundle = selectedExtras.find((item) => item.id === 'bundle');
-    const extras = bundle ? bundle.price : selectedExtras.reduce((sum, item) => sum + item.price, 0);
+    const extras = getPrivateExtrasTotal(privateExtras);
     quotes = rateData.privateComprehensiveRates
       .filter((rate) => insurerAllowed(rate, insurerFilter))
       .map((rate) => withInsurer(rate, cover, vehicleClass, subclass, comprehensivePrice(rate, sumInsured, extras)))

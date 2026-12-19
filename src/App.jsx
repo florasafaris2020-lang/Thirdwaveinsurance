@@ -379,12 +379,9 @@ export default function App() {
   const handleModel = (value) => setForm((previous) => ({ ...previous, vehicleModel: value, vehicleModelOther: value === 'Other' ? previous.vehicleModelOther : '' }));
 
   const togglePrivateExtra = (id) => {
-    setPrivateExtras((previous) => {
-      const selected = previous.includes(id);
-      if (id === 'bundle') return selected ? [] : ['bundle'];
-      const withoutBundle = previous.filter((item) => item !== 'bundle');
-      return selected ? withoutBundle.filter((item) => item !== id) : [...withoutBundle, id];
-    });
+    setPrivateExtras((previous) => (
+      previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]
+    ));
   };
 
   const toggleCommercialExtra = (id) => {
@@ -646,14 +643,14 @@ export default function App() {
                 <div className="extras-panel">
                   <div className="extras-title"><Icon name="plus" size={18} /><div><strong>Private cover extras</strong><span>Select any extras you need. They are added to every insurer’s final quote total.</span></div></div>
                   <div className="extra-checkboxes private-extra-checkboxes">
-                    {rateData.privateExtras.filter((extra) => extra.id !== 'none').map((extra) => (
+                    {rateData.privateExtras.filter((extra) => extra.id !== 'none' && extra.id !== 'bundle').map((extra) => (
                       <label key={extra.id} className={privateExtras.includes(extra.id) ? 'extra-checkbox checked' : 'extra-checkbox'}>
                         <input type="checkbox" name="Private_Extras" value={extra.id} checked={privateExtras.includes(extra.id)} onChange={() => togglePrivateExtra(extra.id)} />
-                        <span><strong>{extra.label}</strong><small>{formatMoney(extra.price)}</small></span>
+                        <span><strong>{extra.label}</strong><small>+ {formatMoney(extra.price)}</small></span>
                       </label>
                     ))}
                   </div>
-                  <small className="extras-help">Choose individual extras together, or select the bundle instead of the individual items.</small>
+                  <small className="extras-help">Optional benefits add to every quote. Select all three to get the bundle price of {formatMoney(rateData.privateExtras.find((extra) => extra.id === 'bundle')?.price || 0)}.</small>
                 </div>
               )}
               {form.cover === 'commercialComp' && (
