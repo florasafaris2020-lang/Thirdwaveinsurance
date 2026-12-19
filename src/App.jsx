@@ -136,7 +136,7 @@ function buildBodyIndex(source) {
 
 const carBodyIndex = buildBodyIndex(vehicleData.carModelBodyTypes);
 const motorcycleBodyIndex = buildBodyIndex(vehicleData.motorcycleModelBodyTypes);
-const applicationApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xgaylqeg';
 
 function initialForm() {
   const cover = 'commercial';
@@ -166,7 +166,7 @@ function initialForm() {
   };
 }
 
-function QuoteSummary({ selectedQuote, form, certificate, endDate }) {
+function QuoteSummary({ selectedQuote, form, certificate, endDate, onContinue }) {
   if (!selectedQuote) {
     return (
       <div className="summary-card summary-empty">
@@ -195,7 +195,7 @@ function QuoteSummary({ selectedQuote, form, certificate, endDate }) {
         <div><dt>Certificate</dt><dd>{certificate}</dd></div>
         <div><dt>Cover period</dt><dd>{form.startDate || '—'} to {endDate || '—'}</dd></div>
       </dl>
-      <a className="button button-primary button-full" href="#application-details">Continue with this quote <Icon name="arrow" size={17} /></a>
+      <button className="button button-primary button-full" type="button" onClick={onContinue}>Continue with this quote <Icon name="arrow" size={17} /></button>
     </div>
   );
 }
@@ -226,7 +226,6 @@ export default function App() {
   const [commercialExtras, setCommercialExtras] = useState([]);
   const [status, setStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [applicationResult, setApplicationResult] = useState(null);
   const formRef = useRef(null);
 
   const certificate = getCertificateType(form.cover, form.vehicleClass);
@@ -259,6 +258,10 @@ export default function App() {
   }, [quotes, selectedInsurer]);
 
   const updateField = (field, value) => setForm((previous) => ({ ...previous, [field]: value }));
+  const continueWithQuote = () => {
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('insuredName')?.focus({ preventScroll: true });
+  };
   const clearVehicleSelections = (previous) => ({
     ...previous,
     bodyType: '',
@@ -355,7 +358,6 @@ export default function App() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setStatus(null);
-    setApplicationResult(null);
     const element = formRef.current;
     if (!element.checkValidity()) {
       element.reportValidity();
@@ -380,7 +382,10 @@ export default function App() {
     }
 
     const data = new FormData(element);
-    data.append('quote_details', JSON.stringify({
+    for (const input of fileInputs) {
+      if (!input.files?.[0]) data.delete(input.name);
+    }
+    const quoteDetails = {
       cover: getCoverLabel(form.cover),
       coverId: form.cover,
       vehicleClass: form.vehicleClass,
@@ -395,15 +400,34 @@ export default function App() {
       endDate,
       privateExtras: form.cover === 'privateComp' ? privateExtras : [],
       commercialExtras: form.cover === 'commercialComp' ? commercialExtras : [],
-    }));
+    };
+    data.set('_subject', `Motor insurance application — ${form.insuredName}`);
+    data.set('_replyto', form.email);
+    data.set('Quote_Insurer', selectedQuote.insurerName);
+    data.set('Estimated_Premium_KES', String(selectedQuote.price));
+    data.set('Quote_Details', JSON.stringify(quoteDetails, null, 2));
 
     setSubmitting(true);
     try {
-      const response = await fetch(`${applicationApiBaseUrl}/api/insurance-applications`, { method: 'POST', body: data });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error || 'The application could not be saved.');
-      setApplicationResult(result);
-      setStatus({ type: 'success', message: `Application ${result.reference} received. We will contact you to confirm your cover.` });
+      const response = await fetch(FORMSPREE_ENDPOINT, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: data,
+      });
+      const responseText = await response.text();
+      let result = {};
+      if (responseText) {
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          throw new Error('The form service returned an unreadable response. Please try again.');
+        }
+      }
+      if (!response.ok || result.ok === false) {
+        const serviceError = result.errors?.map((item) => item.message).filter(Boolean).join(' ');
+        throw new Error(serviceError || result.error || 'Your application could not be emailed. Please try again.');
+      }
+      setStatus({ type: 'success', message: 'Your application has been emailed successfully. We will contact you to confirm your cover.' });
     } catch (error) {
       setStatus({ type: 'error', message: error.message || 'The application could not be saved. Please try again.' });
     } finally {
@@ -638,7 +662,6 @@ export default function App() {
               </fieldset>
 
               {status && <div className={`form-status ${status.type}`} role="status" aria-live="polite"><Icon name={status.type === 'success' ? 'check' : 'info'} size={19} /><span>{status.message}</span></div>}
-              {applicationResult && <div className="application-reference"><span>Reference</span><strong>{applicationResult.reference}</strong><small>Keep this reference for your records.</small></div>}
               <div className="form-actions">
                 <button className="button button-primary submit-button" type="submit" disabled={submitting}>{submitting ? 'Saving application…' : 'Submit Application for Approval'} {!submitting && <Icon name="arrow" size={18} />}</button>
                 <p>Applications are subject to underwriting review. Submitting does not constitute approval.</p>
@@ -646,7 +669,7 @@ export default function App() {
             </form>
 
             <aside className="results-column">
-              <QuoteSummary selectedQuote={selectedQuote} form={form} certificate={certificate} endDate={endDate} />
+              <QuoteSummary selectedQuote={selectedQuote} form={form} certificate={certificate} endDate={endDate} onContinue={continueWithQuote} />
               <section className="results-panel" id="results">
                 <div className="results-panel-heading">
                   <div><span className="eyebrow">Live comparison</span><h2>Choose your insurer</h2></div>

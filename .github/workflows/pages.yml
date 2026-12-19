@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ vars.VITE_API_BASE_URL != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -30,8 +29,6 @@ jobs:
         run: npm ci
       - name: Build site
         run: npm run build
-        env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

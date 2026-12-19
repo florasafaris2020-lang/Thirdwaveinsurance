@@ -1,7 +1,0 @@
-name = "thirdwaveinsurance-api"
-main = "worker.js"
-compatibility_date = "2026-12-19"
-
-[[r2_buckets]]
-binding = "APPLICATIONS"
-bucket_name = "thirdwaveinsurance-applications"
