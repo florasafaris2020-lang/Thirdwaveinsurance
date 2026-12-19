@@ -19,6 +19,8 @@ Push to `main` to build the app with Vite and deploy the `dist` directory to Git
 
 The application form sends each application to the Supabase backend in `supabase/`. The Edge Function validates the uploaded documents, stores them in a private Storage bucket, saves the application in a private Postgres table, and then sends a text email alert with Resend. Resend does not store the uploads; the documents stay in Supabase.
 
+**Email alerts stay inactive until `RESEND_API_KEY` is saved in the function secrets of the Supabase project.** Resend gives you the key. A secret saved only in Freebuff is not enough. You must also set it on the Supabase function (step 6 below or the Supabase dashboard). Without the key, the function still stores each application and its documents, but no email is sent. The saved row shows `notification_status = 'failed'` and the error says the key is missing.
+
 Documents are limited in the app to PDF, JPG, JPEG, or PNG files up to 5 MB each.
 
 Setup:
@@ -28,13 +30,13 @@ Setup:
 3. Link the project: `npx supabase link --project-ref <project-ref>`.
 4. Create the table and private bucket: `npx supabase db push`.
 5. Deploy the function: `npx supabase functions deploy insurance-applications`. Keep JWT verification on.
-6. Set the function secrets: `npx supabase secrets set RESEND_API_KEY=<key> ALERT_EMAIL=<inbox> --project-ref <project-ref>`.
+6. Set the function secrets on the Supabase function: `npx supabase secrets set RESEND_API_KEY=<key> ALERT_EMAIL=<inbox> --project-ref <project-ref>`. You can also set them in the Supabase dashboard under Project Settings → Edge Functions → Secrets. Until `RESEND_API_KEY` is saved here, email alerts stay inactive.
 7. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to `.env.local` for local builds. On GitHub, add the same names as Actions repository variables.
 8. Rebuild the site. Submitted applications and documents then go to Supabase, and the email alert goes to `ALERT_EMAIL`.
 
 Required function secrets:
 
-- `RESEND_API_KEY`: API key from https://resend.com. The free plan allows 3,000 emails per month and 100 per day.
+- `RESEND_API_KEY`: API key from https://resend.com. This secret is required for email alerts. Without it, alerts stay inactive, but applications and documents are still saved. The free plan allows 3,000 emails per month and 100 per day.
 - `ALERT_EMAIL`: inbox that receives the application alerts.
 
 Optional function secrets:
