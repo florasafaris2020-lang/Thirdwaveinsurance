@@ -1,0 +1,186 @@
+diff --git a/supabase/functions/insurance-applications/index.ts b/supabase/functions/insurance-applications/index.ts
+index 4b7a429..7aad61f 100644
+--- a/supabase/functions/insurance-applications/index.ts
++++ b/supabase/functions/insurance-applications/index.ts
+@@ -5,7 +5,43 @@ const MAX_FIELDS = 80;
+ const MAX_FIELD_LENGTH = 20000;
+ const REQUIRED_FILES = ['id_card', 'log_book', 'kra_pin'];
+ const ALLOWED_FILE_FIELDS = new Set([...REQUIRED_FILES, 'vehicle_front_photo']);
+-const DEFAULT_FORMSPREE_ENDPOINT = 'https://formspree.io/f/xgaylqeg';
++const DEFAULT_ALERT_TO = 's.lakhani1@aim.com';
++const DEFAULT_ALERT_FROM = 'Third Wave Insurance <onboarding@resend.dev>';
++const FIELD_LABELS: Record<string, string> = {
++  Insured_Name: 'Insured name',
++  Coverage_Type: 'Type of cover',
++  Class: 'Class',
++  Sub_Class: 'Sub class / vehicle use',
++  Certificate_Type: 'Certificate type',
++  Tonnage: 'Tonnage (tons)',
++  No_of_Passengers: 'No. of passengers',
++  Vehicle_Number: 'Vehicle registration number',
++  Chassis_Number: 'Chassis number',
++  Body_Type: 'Body type',
++  Body_Type_Other: 'Body type detail',
++  Vehicle_Make: 'Vehicle make',
++  Vehicle_Make_Other: 'Vehicle make detail',
++  Vehicle_Model: 'Vehicle model',
++  Vehicle_Model_Other: 'Vehicle model detail',
++  Year_of_Manufacture: 'Year of manufacture',
++  Engine_Number: 'Engine number',
++  Insured_PIN: 'Insured KRA PIN',
++  Sum_Insured: 'Sum insured (KES)',
++  Private_Extras: 'Private cover extras',
++  Commercial_Extras: 'Commercial cover extras',
++  Start_Date: 'Start date',
++  End_Date: 'End date',
++  Email_Address: 'Email address',
++  Phone_Number: 'Phone number',
++  Quote_Insurer: 'Selected insurer',
++  Estimated_Premium_KES: 'Estimated premium (KES)',
++};
++const FILE_LABELS: Record<string, string> = {
++  id_card: 'ID Card',
++  log_book: 'Log Book',
++  kra_pin: 'KRA PIN Certificate',
++  vehicle_front_photo: 'Front picture of vehicle',
++};
+ const DEFAULT_ALLOWED_ORIGINS = [
+   'https://florasafaris2020-lang.github.io',
+   'http://localhost:3000',
+@@ -100,30 +136,114 @@ function serviceHeaders(serviceKey: string, extra: Record<string, string> = {}):
+   };
+ }
+ 
+-async function notifyFormspree(fields: Record<string, string>, files: ValidatedFile[]): Promise<void> {
+-  const endpoint = Deno.env.get('FORMSPREE_ENDPOINT') || DEFAULT_FORMSPREE_ENDPOINT;
+-  const outbound = new FormData();
+-  for (const [name, value] of Object.entries(fields)) outbound.append(name, value);
+-  for (const file of files) {
+-    outbound.append(file.field, new File([file.bytes], file.originalName, { type: file.mimeType }));
++function escapeHtml(value: string): string {
++  return value
++    .replaceAll('&', '&amp;')
++    .replaceAll('<', '&lt;')
++    .replaceAll('>', '&gt;')
++    .replaceAll('"', '&quot;');
++}
++
++function formatBytes(bytes: number): string {
++  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
++  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
++}
++
++async function sendEmailAlert(
++  fields: Record<string, string>,
++  quoteDetails: Record<string, unknown>,
++  reference: string,
++  applicationId: string,
++  files: Array<{ field: string; originalName: string; size: number }>,
++): Promise<void> {
++  const apiKey = Deno.env.get('RESEND_API_KEY');
++  if (!apiKey) throw new Error('Email alert is not configured (missing RESEND_API_KEY).');
++  const alertTo = Deno.env.get('ALERT_EMAIL') || DEFAULT_ALERT_TO;
++  const alertFrom = Deno.env.get('ALERT_FROM') || DEFAULT_ALERT_FROM;
++
++  const rows: Array<[string, string]> = Object.entries(fields)
++    .filter(([key, value]) => !key.startsWith('_') && key !== 'Quote_Details' && value.trim() !== '')
++    .map(([key, value]) => [FIELD_LABELS[key] || key, value]);
++
++  const quoteRows: Array<[string, string]> = [];
++  if (typeof quoteDetails.insurer === 'string') quoteRows.push(['Insurer', quoteDetails.insurer]);
++  if (quoteDetails.estimatedPremium !== undefined) {
++    const premium = Number(quoteDetails.estimatedPremium);
++    quoteRows.push(['Estimated premium (KES)', Number.isFinite(premium) ? premium.toLocaleString('en-KE') : String(quoteDetails.estimatedPremium)]);
++  }
++  if (typeof quoteDetails.cover === 'string') quoteRows.push(['Cover', quoteDetails.cover]);
++  if (typeof quoteDetails.certificateType === 'string') quoteRows.push(['Certificate type', quoteDetails.certificateType]);
++  if (typeof quoteDetails.startDate === 'string') quoteRows.push(['Start date', quoteDetails.startDate]);
++  if (typeof quoteDetails.endDate === 'string') quoteRows.push(['End date', quoteDetails.endDate]);
++  if (Array.isArray(quoteDetails.privateExtras) && quoteDetails.privateExtras.length) {
++    quoteRows.push(['Private extras', quoteDetails.privateExtras.map(String).join(', ')]);
++  }
++  if (Array.isArray(quoteDetails.commercialExtras) && quoteDetails.commercialExtras.length) {
++    quoteRows.push(['Commercial extras', quoteDetails.commercialExtras.map(String).join(', ')]);
+   }
+ 
+-  const response = await fetch(endpoint, {
++  const fileLines = files.map((file) =>
++    `- ${FILE_LABELS[file.field] || file.field}: ${file.originalName} (${formatBytes(file.size)})`);
++  const folderNote = `Documents are stored in the private Supabase Storage bucket "insurance-documents" under folder ${applicationId}/. The application record is in the insurance_applications table (reference ${reference}).`;
++
++  const text = [
++    'New motor insurance application',
++    '',
++    `Reference: ${reference}`,
++    '',
++    'APPLICANT AND VEHICLE',
++    ...rows.map(([label, value]) => `${label}: ${value}`),
++    '',
++    'SELECTED QUOTE',
++    ...quoteRows.map(([label, value]) => `${label}: ${value}`),
++    '',
++    'UPLOADED DOCUMENTS',
++    ...fileLines,
++    '',
++    folderNote,
++  ].join('\n');
++
++  const tableRows = (entries: Array<[string, string]>) => entries
++    .map(([label, value]) => `<tr><td style="padding:4px 12px 4px 0;vertical-align:top;color:#555;">${escapeHtml(label)}</td><td style="padding:4px 0;vertical-align:top;">${escapeHtml(value)}</td></tr>`)
++    .join('');
++  const html = [
++    '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111;">',
++    '<h2 style="margin:0 0 8px;">New motor insurance application</h2>',
++    `<p style="margin:0 0 16px;"><strong>Reference:</strong> ${escapeHtml(reference)}</p>`,
++    '<h3 style="margin:16px 0 4px;">Applicant and vehicle</h3>',
++    `<table>${tableRows(rows)}</table>`,
++    '<h3 style="margin:16px 0 4px;">Selected quote</h3>',
++    `<table>${tableRows(quoteRows)}</table>`,
++    '<h3 style="margin:16px 0 4px;">Uploaded documents</h3>',
++    `<ul style="margin:4px 0 12px;padding-left:20px;">${files.map((file) => `<li>${escapeHtml(FILE_LABELS[file.field] || file.field)}: ${escapeHtml(file.originalName)} (${escapeHtml(formatBytes(file.size))})</li>`).join('')}</ul>`,
++    `<p style="margin:12px 0 0;color:#555;">${escapeHtml(folderNote)}</p>`,
++    '</div>',
++  ].join('');
++
++  const email: Record<string, unknown> = {
++    from: alertFrom,
++    to: [alertTo],
++    subject: `New insurance application — ${fields.Insured_Name || 'Applicant'} (${reference})`,
++    text,
++    html,
++  };
++  if (fields.Email_Address && fields.Email_Address.includes('@')) email.reply_to = fields.Email_Address;
++
++  const response = await fetch('https://api.resend.com/emails', {
+     method: 'POST',
+-    headers: { Accept: 'application/json' },
+-    body: outbound,
++    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
++    body: JSON.stringify(email),
+     signal: AbortSignal.timeout(15000),
+   });
+ 
+-  let payload: { ok?: boolean; errors?: Array<{ message?: string }> } | null = null;
++  let payload: { message?: string } | null = null;
+   try {
+     payload = await response.json();
+   } catch {
+     payload = null;
+   }
+-  if (!response.ok || payload?.ok === false) {
+-    const detail = payload?.errors?.map((item) => item.message).filter(Boolean).join(' ');
+-    throw new Error(detail || `Formspree notification failed (${response.status}).`);
++  if (!response.ok) {
++    throw new Error((payload?.message || `Email alert failed (${response.status}).`).slice(0, 500));
+   }
+ }
+ 
+@@ -317,7 +437,7 @@ export async function handleRequest(request: Request): Promise<Response> {
+   let notificationStatus: 'sent' | 'failed' = 'sent';
+   let notificationError: string | null = null;
+   try {
+-    await notifyFormspree(fields, validatedFiles);
++    await sendEmailAlert(fields, quoteDetails, reference, applicationId, storedFiles);
+   } catch (error) {
+     notificationStatus = 'failed';
+     notificationError = (error instanceof Error ? error.message : 'Notification failed.').slice(0, 500);
