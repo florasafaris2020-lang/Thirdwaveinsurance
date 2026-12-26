@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { rateData } from './data.js';
 import { vehicleData } from './vehicleData.js';
+import { buildLogBookUpdates, parseLogBookText } from './logbookParser.js';
 import {
   calculateQuotes,
   coverOptions,
@@ -103,7 +104,7 @@ function NumberSpinner({ id, name, label, value, onChange, min = 1, max = 100, s
   );
 }
 
-function FileField({ id, name, label, required = false, help }) {
+function FileField({ id, name, label, required = false, help, onChange }) {
   const [fileName, setFileName] = useState('');
   return (
     <Field label={label} htmlFor={id} required={required} help={help || 'PDF, JPG, or PNG — up to 5 MB.'}>
@@ -112,7 +113,7 @@ function FileField({ id, name, label, required = false, help }) {
         <span><strong>{fileName || 'Choose file'}</strong><small>{fileName ? 'Ready to upload' : 'Click to browse'}</small></span>
         <Icon name="chevron" size={16} />
       </label>
-      <input className="file-input" id={id} name={name} type="file" accept=".pdf,.jpg,.jpeg,.png" required={required} onChange={(event) => setFileName(event.target.files?.[0]?.name || '')} />
+      <input className="file-input" id={id} name={name} type="file" accept=".pdf,.jpg,.jpeg,.png" required={required} onChange={(event) => { setFileName(event.target.files?.[0]?.name || ''); onChange?.(event); }} />
     </Field>
   );
 }
@@ -267,6 +268,9 @@ export default function App() {
   const [commercialExtras, setCommercialExtras] = useState([]);
   const [status, setStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [logBookStatus, setLogBookStatus] = useState(null);
+  const [logBookReading, setLogBookReading] = useState(false);
+  const logBookRunRef = useRef(0);
   const formRef = useRef(null);
 
   const certificate = getCertificateType(form.cover, form.vehicleClass);
@@ -381,6 +385,41 @@ export default function App() {
     }));
   };
   const handleModel = (value) => setForm((previous) => ({ ...previous, vehicleModel: value, vehicleModelOther: value === 'Other' ? previous.vehicleModelOther : '' }));
+
+  const handleLogBookChange = async (event) => {
+    const file = event.target.files?.[0];
+    const runId = logBookRunRef.current + 1;
+    logBookRunRef.current = runId;
+    if (!file) {
+      setLogBookReading(false);
+      setLogBookStatus(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setLogBookReading(false);
+      setLogBookStatus({ type: 'error', message: 'The log book must be 5 MB or smaller. Please choose a smaller file.' });
+      return;
+    }
+    setLogBookReading(true);
+    setLogBookStatus({ type: 'info', message: 'Reading your log book. This can take a few seconds…' });
+    try {
+      const { readLogBookText } = await import('./logbookOcr.js');
+      const text = await readLogBookText(file);
+      if (logBookRunRef.current !== runId) return;
+      const updates = buildLogBookUpdates(parseLogBookText(text), certificate, { showPassengers });
+      if (!Object.keys(updates).length) {
+        setLogBookStatus({ type: 'warning', message: 'We could not read the details from this file. Please fill in the fields below by hand.' });
+      } else {
+        setForm((previous) => ({ ...previous, ...updates }));
+        setLogBookStatus({ type: 'success', message: 'Log book read. Please check the filled fields below and correct anything that is wrong.' });
+      }
+    } catch {
+      if (logBookRunRef.current !== runId) return;
+      setLogBookStatus({ type: 'warning', message: 'We could not read the log book. Please fill in the fields below by hand.' });
+    } finally {
+      if (logBookRunRef.current === runId) setLogBookReading(false);
+    }
+  };
 
   const togglePrivateExtra = (id) => {
     setPrivateExtras((previous) => (
@@ -558,7 +597,12 @@ export default function App() {
           </div>
           <div className="quote-workspace">
             <form className="application-form" id="application-details" ref={formRef} onSubmit={handleSubmit} noValidate encType="multipart/form-data">
-              <div className="form-section-title"><span>01</span><div><h3>Cover & certificate</h3><p>Certificate type is set automatically from your class.</p></div></div>
+              <div className="logbook-panel">
+                <div className="form-section-title"><span>01</span><div><h3>Start with your log book</h3><p>Upload your vehicle log book first. We will read it and fill the vehicle fields below. Check and correct the details before you submit.</p></div></div>
+                <FileField id="logBook" name="log_book" label="Vehicle Log Book" required help="PDF, JPG, or PNG — up to 5 MB. The vehicle details below fill in from your log book." onChange={handleLogBookChange} />
+                {logBookStatus && <div className={`form-status logbook-status ${logBookStatus.type}`} role="status" aria-live="polite"><Icon name={logBookStatus.type === 'success' ? 'check' : 'info'} size={19} /><span>{logBookStatus.message}</span></div>}
+              </div>
+              <div className="form-section-title"><span>02</span><div><h3>Cover & certificate</h3><p>Certificate type is set automatically from your class.</p></div></div>
               <div className="field-grid">
                 <Field label="Insured Name" htmlFor="insuredName" required>
                   <input id="insuredName" name="Insured_Name" autoComplete="name" value={form.insuredName} onChange={(event) => updateField('insuredName', event.target.value)} required placeholder="Full name or business name" />
@@ -595,7 +639,7 @@ export default function App() {
                 </div>
               )}
 
-              <div className="form-section-title form-section-spaced"><span>02</span><div><h3>Vehicle details</h3><p>Use the details exactly as shown on your log book.</p></div></div>
+              <div className="form-section-title form-section-spaced"><span>03</span><div><h3>Vehicle details</h3><p>Use the details exactly as shown on your log book. They fill in automatically from the log book above.</p></div></div>
               <div className="field-grid">
                 <Field label="Vehicle Registration Number" htmlFor="vehicleNumber" required>
                   <input id="vehicleNumber" name="Vehicle_Number" value={form.vehicleNumber} onChange={(event) => updateField('vehicleNumber', event.target.value)} required placeholder="e.g. KDA 123A" />
@@ -686,7 +730,7 @@ export default function App() {
                 </div>
               )}
 
-              <div className="form-section-title form-section-spaced"><span>03</span><div><h3>Cover period & contact</h3><p>TOR is a 30-day cover. Other covers are 365 days.</p></div></div>
+              <div className="form-section-title form-section-spaced"><span>04</span><div><h3>Cover period & contact</h3><p>TOR is a 30-day cover. Other covers are 365 days.</p></div></div>
               <div className="field-grid">
                 <Field label="Start Date" htmlFor="startDate" required>
                   <input id="startDate" name="Start_Date" type="date" value={form.startDate} onChange={(event) => updateField('startDate', event.target.value)} required />
@@ -707,7 +751,6 @@ export default function App() {
                 <p className="doc-hint">Upload each document separately. PDF, JPG, or PNG — up to 5 MB each.</p>
                 <div className="document-grid">
                   <FileField id="idCard" name="id_card" label="ID Card" required />
-                  <FileField id="logBook" name="log_book" label="Log Book" required />
                   <FileField id="kraPinCertificate" name="kra_pin" label="KRA PIN Certificate" required />
                 </div>
                 <FileField id="vehicleFrontPhoto" name="vehicle_front_photo" label="Front picture of vehicle" help="Optional — a clear photo of the front of the vehicle. PDF, JPG, or PNG, up to 5 MB." />
@@ -715,7 +758,7 @@ export default function App() {
 
               {status && <div className={`form-status ${status.type}`} role="status" aria-live="polite"><Icon name={status.type === 'success' ? 'check' : 'info'} size={19} /><span>{status.message}</span></div>}
               <div className="form-actions">
-                <button className="button button-primary submit-button" type="submit" disabled={submitting}>{submitting ? 'Saving application…' : 'Submit Application for Approval'} {!submitting && <Icon name="arrow" size={18} />}</button>
+                <button className="button button-primary submit-button" type="submit" disabled={submitting || logBookReading}>{submitting ? 'Saving application…' : logBookReading ? 'Reading log book…' : 'Submit Application for Approval'} {!submitting && !logBookReading && <Icon name="arrow" size={18} />}</button>
                 <p>Applications are subject to underwriting review. Submitting does not constitute approval.</p>
               </div>
             </form>
