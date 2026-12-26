@@ -17,6 +17,8 @@ Push to `main` to build the app with Vite and deploy the `dist` directory to Git
 
 ## Application submissions
 
+The log book upload sits at the top of the application form, before the insured name. The browser reads the log book with OCR (Tesseract.js) and fills the vehicle details below: registration number, chassis number, make, model, body type, year, engine number, KRA PIN and the registered owner name. The customer checks the fields and can change any value before submitting. OCR runs in the customer's browser (PDF pages are rendered with pdfjs-dist), so no OCR service receives the log book. The OCR and PDF libraries, the OCR worker and the English language data load from a public CDN on first use; without internet or if reading fails, the customer can type the details by hand. The log book is still required and is uploaded to the same private bucket as the other documents.
+
 The application form sends each application to the Supabase backend in `supabase/`. The Edge Function validates the uploaded documents, stores them in a private Storage bucket, saves the application in a private Postgres table, and then sends a text email alert with Resend. Resend does not store the uploads; the documents stay in Supabase.
 
 **Email alerts stay inactive until `RESEND_API_KEY` is saved in the function secrets of the Supabase project.** Resend gives you the key. A secret saved only in Freebuff is not enough. You must also set it on the Supabase function (step 6 below or the Supabase dashboard). Without the key, the function still stores each application and its documents, but no email is sent. The saved row shows `notification_status = 'failed'` and the error says the key is missing.
