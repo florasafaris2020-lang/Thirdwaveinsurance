@@ -121,7 +121,7 @@ def main():
         print("src/App.jsx already has the hero gallery")
         return
     start = src.index("  spark: [")
-    end = src.index("} ;\n", start) + len("} ;\n")
+    end = src.index("};\n", start) + len("};\n")
     src = src[:end] + "\n" + GALLERY + src[end:]
     marker = "function CursorIcon("
     assert src.count(marker) == 1
