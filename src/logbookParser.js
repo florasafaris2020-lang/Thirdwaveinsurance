@@ -144,9 +144,17 @@ function normalizePin(value) {
       candidates.push(token + tokens[index + 1]);
     }
   }
+  const edgeLetterFixes = { 0: 'O', 1: 'I', 2: 'Z', 4: 'A', 5: 'S', 6: 'G', 8: 'B' };
   for (let pin of candidates) {
     // KRA PINs have nine digits. OCR often reads two zeros as one (A001879456R -> A01879456R).
     if (/^[A-Z][0-9]{8}[A-Z]$/.test(pin)) pin = `${pin[0]}0${pin.slice(1)}`;
+    // OCR can read the first or last letter of a PIN as a digit (A0123456782 -> A012345678Z).
+    if (/^[0-9][A-Z0-9]{9}[A-Z]$/.test(pin) && edgeLetterFixes[pin[0]]) {
+      pin = `${edgeLetterFixes[pin[0]]}${pin.slice(1)}`;
+    }
+    if (/^[A-Z][A-Z0-9]{9}[0-9]$/.test(pin) && edgeLetterFixes[pin[pin.length - 1]]) {
+      pin = `${pin.slice(0, -1)}${edgeLetterFixes[pin[pin.length - 1]]}`;
+    }
     if (!/^[A-Z][A-Z0-9]{9}[A-Z]$/.test(pin)) continue;
     const digitFixes = { O: '0', Q: '0', D: '0', I: '1', L: '1', Z: '2', A: '4', S: '5', G: '6', T: '7', B: '8', P: '9' };
     const digits = pin.slice(1, -1).replace(/[A-Z]/g, (letter) => digitFixes[letter] || letter);
