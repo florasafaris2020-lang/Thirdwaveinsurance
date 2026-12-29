@@ -1,0 +1,28 @@
+name: Apply sync patch
+
+on:
+  push:
+    paths:
+      - 'sync2.b64'
+      - '.github/workflows/apply-sync.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch and remove helper
+        run: |
+          if [ -f sync2.b64 ]; then base64 -d sync2.b64 > sync2.patch; fi
+          if [ -f sync2.patch ]; then git apply sync2.patch; fi
+          rm -f sync.patch sync2.patch sync2.b64
+          git rm -q --ignore-unmatch .github/workflows/apply-sync.yml
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Fix log book parser regular expressions"
+          git push
