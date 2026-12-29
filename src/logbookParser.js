@@ -209,7 +209,7 @@ export function parseLogBookText(rawText) {
   }
 
   if (found.passengers) {
-   const passengers = Number(found.passengers.match(/\d+/)?.[0]);
+    const passengers = Number(found.passengers.match(/\d+/)?.[0]);
     if (Number.isFinite(passengers) && passengers >= 1 && passengers <= 100) parsed.passengers = passengers;
   }
 
