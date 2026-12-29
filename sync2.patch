@@ -1,0 +1,142 @@
+diff --git a/src/logbookParser.js b/src/logbookParser.js
+index e5db77f..6416a40 100644
+--- a/src/logbookParser.js
++++ b/src/logbookParser.js
+@@ -52,14 +52,14 @@ const LABEL_REGEX = new RegExp(
+ 
+ function cleanValue(value) {
+   return String(value || '')
+-    .replace(/^[\\\\s:;.,|_-]+/, '')
+-    .replace(/\\\\s+/g, ' ')
+-    .replace(/[\\\\s:;.,|_-]+$/, '')
++    .replace(/^[\\s:;.,|_-]+/, '')
++    .replace(/\\s+/g, ' ')
++    .replace(/[\\s:;.,|_-]+$/, '')
+     .trim();
+ }
+ 
+ function compact(value) {
+-  return cleanValue(value).replace(/\\\\s+/g, '');
++  return cleanValue(value).replace(/\\s+/g, '');
+ }
+ 
+ function firstToken(value) {
+@@ -72,9 +72,9 @@ function engineToken(value) {
+   // OCR often reads a leading digit 1 as the letter T (1KDA321072 -> TKDA321072).
+   // Change it back only when the rest is letters followed by at least four digits,
+   // so real engine codes that start with T (for example TD27) are kept.
+-  if (/^T[A-Z]+\\\\d{4,}$/.test(token)) token = `1${token.slice(1)}`;
++  if (/^T[A-Z]+\\d{4,}$/.test(token)) token = `1${token.slice(1)}`;
+   // OCR sometimes reads the digit 8 as the letter B (5A-H871932 -> 5A-HB71932).
+-  return token.replace(/(?<=[A-Z])B(?=\\\\d)/g, '8');
++  return token.replace(/(?<=[A-Z])B(?=\\d)/g, '8');
+ }
+ 
+ function modelToken(value) {
+@@ -83,9 +83,9 @@ function modelToken(value) {
+   // OCR sometimes reads the digit 1 as the letter L inside a model code (AE110 -> AEL10).
+   // It can also read a trailing zero as the letter O (AE11O -> AE110).
+   return token
+-    .replace(/(?<=[A-Z])[IL](?=\\\\d)/g, '1')
+-    .replace(/(?<=\\\\d)[IL](?=\\\\d)/g, '1')
+-    .replace(/(?<=\\\\d)O(?=\\\\d|$)/g, '0');
++    .replace(/(?<=[A-Z])[IL](?=\\d)/g, '1')
++    .replace(/(?<=\\d)[IL](?=\\d)/g, '1')
++    .replace(/(?<=\\d)O(?=\\d|$)/g, '0');
+ }
+ 
+ const WATERMARK_WORDS = new Set([
+@@ -96,8 +96,8 @@ const WATERMARK_WORDS = new Set([
+ function cleanOwnerName(text, startIndex) {
+   const lines = String(text || '').slice(startIndex).split('\\n').map((line) => line.trim());
+   const words = [];
+-  const rightColumnLabels = /^(Box\\\\s*No|Code|Town|Pin|Name|Registered\\\\s*Owner)\\\\b/i;
+-  const leftColumnLabels = /^(Registration|Chassis|Engine|Man\\\\.?\\\\s*Year|Make|Model|Body|Fuel|Colou?r|Passengers|Tare|Tax|Axles|Load|Gross|Duty|Number\\\\s*of|Reg\\\\.?\\\\s*Date|Rating|Type|Previous|For official|Authorising|Usual\\\\s*signature|Important)\\\\b/i;
++  const rightColumnLabels = /^(Box\\s*No|Code|Town|Pin|Name|Registered\\s*Owner)\\b/i;
++  const leftColumnLabels = /^(Registration|Chassis|Engine|Man\\.?\\s*Year|Make|Model|Body|Fuel|Colou?r|Passengers|Tare|Tax|Axles|Load|Gross|Duty|Number\\s*of|Reg\\.?\\s*Date|Rating|Type|Previous|For official|Authorising|Usual\\s*signature|Important)\\b/i;
+   let scanned = 0;
+   for (const line of lines) {
+     if (!line) continue;
+@@ -107,10 +107,10 @@ function cleanOwnerName(text, startIndex) {
+     // The next label in the right column (address part) ends the name.
+     if (rightColumnLabels.test(unlabelled)) break;
+     // Labels from the left column can sit between two parts of a wrapped name. Skip them.
+-    if (leftColumnLabels.test(unlabelled) || /\\\\b(?:For official|Authorising|Usual signature|Important|person in whose)\\\\b/i.test(line)) continue;
++    if (leftColumnLabels.test(unlabelled) || /\\b(?:For official|Authorising|Usual signature|Important|person in whose)\\b/i.test(line)) continue;
+     // Drop a stray scan digit before or after the name part (for example "9 LAKHANI").
+-    let candidate = unlabelled.replace(/[^A-Za-z'&.\\\\- ]+$/, '');
+-    if (!candidate || /\\\\d/.test(candidate)) continue;
++    let candidate = unlabelled.replace(/[^A-Za-z'&.\\- ]+$/, '');
++    if (!candidate || /\\d/.test(candidate)) continue;
+     const cleaned = cleanName(candidate);
+     if (!cleaned || !/[A-Za-z]/.test(cleaned)) continue;
+     const lineWords = cleaned.split(' ').filter(Boolean);
+@@ -129,11 +129,11 @@ function cleanOwnerName(text, startIndex) {
+     if (words.length >= 8) break;
+     if (words.length >= 5) break;
+   }
+-  return words.slice(0, 8).join(' ').replace(/\\\\s+/g, ' ').trim();
++  return words.slice(0, 8).join(' ').replace(/\\s+/g, ' ').trim();
+ }
+ 
+ function normalizePin(value) {
+-  const tokens = cleanValue(value).toUpperCase().split(/\\\\s+/).filter(Boolean);
++  const tokens = cleanValue(value).toUpperCase().split(/\\s+/).filter(Boolean);
+   const candidates = [];
+   for (let index = 0; index < Math.min(tokens.length, 4); index += 1) {
+     const token = tokens[index].replace(/[^A-Z0-9]/g, '');
+@@ -157,14 +157,14 @@ function normalizePin(value) {
+ }
+ 
+ function registrationToken(value) {
+-  const match = cleanValue(value).toUpperCase().match(/^[A-Z0-9][A-Z0-9-]*(?:\\\\s+[A-Z0-9][A-Z0-9-]*)?/);
+-  return match ? match[0].replace(/\\\\s+/g, '') : '';
++  const match = cleanValue(value).toUpperCase().match(/^[A-Z0-9][A-Z0-9-]*(?:\\s+[A-Z0-9][A-Z0-9-]*)?/);
++  return match ? match[0].replace(/\\s+/g, '') : '';
+ }
+ 
+ function cleanName(value) {
+   return cleanValue(value)
+-    .replace(/[^A-Za-z0-9&'().,\\\\- ]+/g, ' ')
+-    .replace(/\\\\s+/g, ' ')
++    .replace(/[^A-Za-z0-9&'().,\\- ]+/g, ' ')
++    .replace(/\\s+/g, ' ')
+     .trim();
+ }
+ 
+@@ -199,7 +199,7 @@ export function parseLogBookText(rawText) {
+   if (found.engine) parsed.engine = engineToken(found.engine);
+ 
+   if (found.year) {
+-    const year = found.year.match(/(19\\\\d{2}|20\\\\d{2})/);
++    const year = found.year.match(/(19\\d{2}|20\\d{2})/);
+     if (year) parsed.year = year[1];
+   }
+ 
+@@ -209,7 +209,7 @@ export function parseLogBookText(rawText) {
+   }
+ 
+   if (found.passengers) {
+-    const passengers = Number(found.passengers.match(/\\\\d+/)?.[0]);
++    const passengers = Number(found.passengers.match(/\\d+/)?.[0]);
+     if (Number.isFinite(passengers) && passengers >= 1 && passengers <= 100) parsed.passengers = passengers;
+   }
+ 
+@@ -233,7 +233,7 @@ export function parseLogBookText(rawText) {
+ function normalize(value) {
+   return String(value || '')
+     .normalize('NFD')
+-    .replace(/[\\\\u0300-\\\\u036f]/g, '')
++    .replace(/[\\u0300-\\u036f]/g, '')
+     .toUpperCase()
+     .replace(/&/g, 'AND')
+     .replace(/[^A-Z0-9]+/g, '');
+@@ -390,7 +390,7 @@ export function buildLogBookUpdates(parsed, certificate, options = {}) {
+   // When the model code (AE110) is not in the list, take the model name from the make line.
+   const makeLineModel = (() => {
+     if (!make || !parsed.make) return '';
+-    const words = cleanName(parsed.make).toUpperCase().split(/\\\\s+/).slice(1);
++    const words = cleanName(parsed.make).toUpperCase().split(/\\s+/).slice(1);
+     for (const word of words) {
+       const match = findCatalogValue(word, makeModels);
+       if (match) return match;

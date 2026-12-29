@@ -1,0 +1,28 @@
+name: Apply sync patch
+
+on:
+  push:
+    paths:
+      - 'sync*.patch'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patches and remove helper
+        run: |
+          shopt -s nullglob
+          patches=(sync*.patch)
+          if [ ${#patches[@]} -eq 0 ]; then echo "Nothing to apply"; exit 0; fi
+          for p in "${patches[@]}"; do git apply "$p"; done
+          rm -f sync.patch sync2.patch
+          git rm -q .github/workflows/apply-sync.yml
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update site to match the live site"
+          git push
