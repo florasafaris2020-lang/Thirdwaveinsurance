@@ -126,8 +126,8 @@ function cleanOwnerName(text, startIndex) {
     if (!nameWords.length) continue;
     if (nameWords.join('').length < 3) continue;
     words.push(...nameWords);
-    if (words.length >= 8) break;
-    if (words.length >= 5) break;
+    // Keep the first line that reads as a name. Lines below it are scan noise.
+    break;
   }
   return words.slice(0, 8).join(' ').replace(/\s+/g, ' ').trim();
 }
