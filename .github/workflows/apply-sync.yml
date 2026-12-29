@@ -21,8 +21,11 @@ jobs:
           p = Path('sync.patch')
           if p.exists():
               s = p.read_text()
-              s = s.replace('"Vespa": [', '"Vespa": {')
-              p.write_text(s)
+              marker = '"Tricycle (tuk-tuk)": "Ape"'
+              i = s.index(marker)
+              head, tail = s[:i], s[i:]
+              tail = tail.replace('"Vespa": [', '"Vespa": {', 1)
+              p.write_text(head + tail)
           PY
           if [ -f sync.patch ]; then git apply sync.patch; fi
           rm -f sync.patch sync2.patch
