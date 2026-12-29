@@ -37,7 +37,7 @@ async function pdfToCanvases(file) {
     const width = baseViewport.width;
     const height = baseViewport.height;
     const rect = [width * OWNER_BOX[0], height * OWNER_BOX[1], width * OWNER_BOX[2], height * OWNER_BOX[3]];
-    const cropScale = Math.min(10, Math.max(4, 2100 / Math.max(1, rect[2] - rect[0])));
+    const cropScale = Math.min(10, Math.max(4, 2800 / Math.max(1, rect[2] - rect[0])));
     const crop = makeCanvas((rect[2] - rect[0]) * cropScale, (rect[3] - rect[1]) * cropScale);
     crop.context.translate(-rect[0] * cropScale, -rect[1] * cropScale);
     await page.render({ canvasContext: crop.context, viewport: page.getViewport({ scale: cropScale }) }).promise;
@@ -57,7 +57,7 @@ async function imageToCanvases(file) {
     full.context.drawImage(bitmap, 0, 0);
 
     const rect = [width * OWNER_BOX[0], height * OWNER_BOX[1], width * OWNER_BOX[2], height * OWNER_BOX[3]];
-    const cropScale = Math.min(8, Math.max(1, 2100 / Math.max(1, rect[2] - rect[0])));
+    const cropScale = Math.min(8, Math.max(1, 2400 / Math.max(1, rect[2] - rect[0])));
     const crop = makeCanvas((rect[2] - rect[0]) * cropScale, (rect[3] - rect[1]) * cropScale);
     crop.context.drawImage(
       bitmap,
