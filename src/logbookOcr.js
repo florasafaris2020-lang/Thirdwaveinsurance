@@ -29,7 +29,10 @@ async function pdfFirstPageToCanvas(file) {
 
 export async function readLogBookText(file) {
   const image = isPdf(file) ? await pdfFirstPageToCanvas(file) : file;
-  const { createWorker } = await import(/* @vite-ignore */ TESSERACT_ESM);
+  const tesseract = await import(/* @vite-ignore */ TESSERACT_ESM);
+  // The CDN ESM build exposes createWorker on the default export.
+  const createWorker = tesseract.createWorker || tesseract.default?.createWorker;
+  if (typeof createWorker !== 'function') throw new Error('Log book reader could not load.');
   const worker = await createWorker('eng');
   try {
     const { data } = await worker.recognize(image);
