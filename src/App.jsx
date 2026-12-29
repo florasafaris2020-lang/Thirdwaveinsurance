@@ -341,6 +341,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [logBookStatus, setLogBookStatus] = useState(null);
   const [logBookReading, setLogBookReading] = useState(false);
+  const [showNameNote, setShowNameNote] = useState(false);
   const logBookRunRef = useRef(0);
   const formRef = useRef(null);
 
@@ -473,23 +474,28 @@ export default function App() {
     if (!file) {
       setLogBookReading(false);
       setLogBookStatus(null);
+      setShowNameNote(false);
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       setLogBookReading(false);
+      setShowNameNote(false);
       setLogBookStatus({ type: 'error', message: 'The log book must be 5 MB or smaller. Please choose a smaller file.' });
       return;
     }
     setLogBookReading(true);
+    setShowNameNote(false);
     setLogBookStatus({ type: 'info', message: 'Reading your log book. This can take a few seconds…' });
     try {
       const text = await readLogBookText(file);
       if (logBookRunRef.current !== runId) return;
       const updates = buildLogBookUpdates(parseLogBookText(text), certificate, { showPassengers, vehicleClass: form.vehicleClass });
       if (!Object.keys(updates).length) {
+        setShowNameNote(false);
         setLogBookStatus({ type: 'warning', message: 'We could not read the details from this file. Please fill in the fields below by hand.' });
       } else {
         setForm((previous) => ({ ...previous, ...updates }));
+        setShowNameNote(!updates.insuredName);
         setLogBookStatus({ type: 'success', message: 'Log book read. Please check the filled fields below and correct anything that is wrong.' });
       }
     } catch {
@@ -683,7 +689,7 @@ export default function App() {
               </div>
               <div className="form-section-title"><span>02</span><div><h3>Cover & certificate</h3><p>Certificate type is set automatically from your class.</p></div></div>
               <div className="field-grid">
-                <Field label="Insured Name" htmlFor="insuredName" required>
+                <Field label="Insured Name" htmlFor="insuredName" required help={showNameNote && !form.insuredName ? 'We could not read the owner name. Please type the name from your log book by hand.' : undefined}>
                   <input id="insuredName" name="Insured_Name" autoComplete="name" value={form.insuredName} onChange={(event) => updateField('insuredName', event.target.value)} required placeholder="Full name or business name" />
                 </Field>
                 <Field label="Type of Cover" htmlFor="coverageType" required>
