@@ -26,7 +26,7 @@ const LOG_BOOK_LABELS = [
   ['Rating', null],
   ['Type', null],
   ['PIN', 'pin'],
-  ['Name', 'ownerName'],
+  ['N?ame', 'ownerName'],
   ['Box\\s*No\\.?', null],
   ['Code', null],
   ['Town', null],
@@ -172,26 +172,39 @@ function registrationToken(value) {
 function cleanName(value) {
   return cleanValue(value)
     .replace(/[^A-Za-z0-9&'().,\- ]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((word) => word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''))
+    .filter(Boolean)
+    .join(' ')
     .trim();
 }
 
+function looksLikeLegalText(name) {
+  // The footer of a log book holds a legal sentence that contains the word "name".
+  return /\b(?:vehicle|registered|contrary|deemed|insurance|offence|owner|proved|person)\b/i.test(name);
+}
+
 export function parseLogBookText(rawText) {
-  const text = String(rawText || '').replace(/\r/g, '');
+  const fullText = String(rawText || '').replace(/\r/g, '');
+  // Stop at the footer, so its legal sentence cannot be read as a field value.
+  const footerIndex = fullText.search(/\bImportant\b/i);
+  const text = footerIndex > 0 ? fullText.slice(0, footerIndex) : fullText;
   const matches = [...text.matchAll(LABEL_REGEX)];
   const found = {};
 
   for (let index = 0; index < matches.length; index += 1) {
     const match = matches[index];
     const label = LABEL_ENTRIES.find((entry) => entry.test.test(match[0].trim()));
-    if (!label || !label.key || found[label.key]) continue;
+    if (!label || !label.key) continue;
+    if (found[label.key] && label.key !== 'ownerName') continue;
 
     const start = match.index + match[0].length;
     const end = index + 1 < matches.length ? matches[index + 1].index : text.length;
     const segment = text.slice(start, end);
     if (label.key === 'ownerName') {
+      if (found.ownerName) continue;
       const ownerName = cleanOwnerName(text, start);
-      if (ownerName) found.ownerName = ownerName;
+      if (ownerName && !looksLikeLegalText(ownerName)) found.ownerName = ownerName;
       continue;
     }
     const lines = segment.split('\n').map((line) => line.trim());
