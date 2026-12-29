@@ -44,6 +44,7 @@ const FILE_LABELS: Record<string, string> = {
 };
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://florasafaris2020-lang.github.io',
+  'https://third-wave-insurance-quotes-wc3r82.freebuff.site',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://127.0.0.1:3000',
