@@ -16,6 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Apply patch and remove helper
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('sync.patch')
+          if p.exists():
+              s = p.read_text()
+              s = s.replace('"Vespa": [', '"Vespa": {')
+              p.write_text(s)
+          PY
           if [ -f sync.patch ]; then git apply sync.patch; fi
           rm -f sync.patch sync2.patch
           git rm -q --ignore-unmatch .github/workflows/apply-sync.yml
