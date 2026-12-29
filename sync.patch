@@ -1,0 +1,365 @@
+diff --git a/src/App.jsx b/src/App.jsx
+index 5952165..9e40f49 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
+ import { rateData } from './data.js';
+ import { vehicleData } from './vehicleData.js';
+ import { buildLogBookUpdates, parseLogBookText } from './logbookParser.js';
++import { readLogBookText } from './logbookOcr.js';
+ import {
+   calculateQuotes,
+   coverOptions,
+@@ -42,13 +43,17 @@ const iconPaths = {
+   spark: ['m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z', 'm19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z'],
+ };
+ 
+-const heroVehicles = [
+-  { type: 'car', label: 'Motor vehicle' },
+-  { type: 'van', label: 'Motor van' },
+-  { type: 'motorcycle', label: 'Motor cycle' },
+-  { type: 'tuktuk', label: 'Tuk-tuk' },
+-  { type: 'lorry', label: 'Lorry' },
+-];
++function publicAsset(path) {
++  return `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
++}
++
++function Icon({ name, size = 20, className = '' }) {
++  return (
++    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
++      {(iconPaths[name] || iconPaths.info).map((path) => <path key={path} d={path} />)}
++    </svg>
++  );
++}
+ 
+ const vehicleArt = {
+   car: (
+@@ -56,80 +61,59 @@ const vehicleArt = {
+       <path d="M10 47 L16 35 Q18 31 24 31 L42 31 L53 17 Q56 14 61 14 L73 14 Q79 14 83 18 L94 31 L103 34 Q111 36 111 43 L111 47 Z" fill="#e6f4ee" />
+       <path d="M47 31 L57 19 L66 19 L66 31 Z" fill="#bfe3d6" />
+       <path d="M70 19 L79 19 L88 31 L70 31 Z" fill="#bfe3d6" />
+-      <circle cx={33} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={33} cy={47} r={3.6} fill="#e6f4ee" />
+-      <circle cx={90} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={90} cy={47} r={3.6} fill="#e6f4ee" />
++      <circle cx="33" cy="47" r="9" fill="var(--navy)" /><circle cx="33" cy="47" r="3.6" fill="#e6f4ee" />
++      <circle cx="90" cy="47" r="9" fill="var(--navy)" /><circle cx="90" cy="47" r="3.6" fill="#e6f4ee" />
+     </g>
+   ),
+   van: (
+     <g>
+-      <path d="M12 47 V22 Q12 16 18 16 L78 16 Q84 16 88 20 L104 36 Q110 38 110 44 V47 Z" fill="#e6f4ee" />
++      <path d="M12 48 V22 Q12 16 18 16 L78 16 Q84 16 88 20 L104 36 Q110 38 110 44 V48 Z" fill="#e6f4ee" />
+       <path d="M20 24 H44 V34 H20 Z" fill="#bfe3d6" />
+       <path d="M50 24 H72 V34 H50 Z" fill="#bfe3d6" />
+       <path d="M78 22 L96 36 H78 Z" fill="#bfe3d6" />
+-      <circle cx={34} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={34} cy={47} r={3.6} fill="#e6f4ee" />
+-      <circle cx={90} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={90} cy={47} r={3.6} fill="#e6f4ee" />
++      <circle cx="34" cy="48" r="9" fill="var(--navy)" /><circle cx="34" cy="48" r="3.6" fill="#e6f4ee" />
++      <circle cx="90" cy="48" r="9" fill="var(--navy)" /><circle cx="90" cy="48" r="3.6" fill="#e6f4ee" />
+     </g>
+   ),
+   motorcycle: (
+     <g>
+-      <circle cx={27} cy={44} r={11} fill="none" stroke="currentColor" strokeWidth="3" />
+-      <circle cx={27} cy={44} r={3.2} fill="currentColor" stroke="none" />
+-      <circle cx={93} cy={44} r={11} fill="none" stroke="currentColor" strokeWidth="3" />
+-      <circle cx={93} cy={44} r={3.2} fill="currentColor" stroke="none" />
+-      <path d="M27 44 L45 27 H72 L82 23 L93 44" fill="none" />
+-      <path d="M45 27 L54 40" fill="none" />
+-      <path d="M54 36 H72 L76 44 H56 Z" fill="#bfe3d6" />
+-      <path d="M40 27 Q40 21 48 21 H60 Q64 21 64 27 Z" fill="var(--navy)" stroke="none" />
+-      <path d="M62 27 Q64 19 72 19 H82 Q86 19 88 24 L85 30 H65 Z" fill="#bfe3d6" />
+-      <path d="M82 23 L93 44" fill="none" />
+-      <path d="M81 23 L86 15 H98" fill="none" />
++      <circle cx="30" cy="46" r="11" fill="none" stroke="currentColor" strokeWidth="3" /><circle cx="30" cy="46" r="3.2" fill="currentColor" />
++      <circle cx="92" cy="46" r="11" fill="none" stroke="currentColor" strokeWidth="3" /><circle cx="92" cy="46" r="3.2" fill="currentColor" />
++      <path d="M30 46 L48 27 L74 27 L82 22 L92 46" fill="none" />
++      <path d="M46 27 L52 42 H74 L80 27 Z" fill="#bfe3d6" />
++      <path d="M68 27 H84 L86 32 H70 Z" fill="var(--navy)" stroke="none" />
++      <path d="M80 21 L88 15 H98" fill="none" />
+     </g>
+   ),
+   tuktuk: (
+     <g>
+-      <path d="M22 46 V28 Q22 10 40 10 H70 Q82 10 88 18 L100 34 Q104 37 104 42 L96 42 Q92 33 84 22 Q82 20 78 20 H38 V46 Z" fill="#e6f4ee" />
+-      <path d="M86 21 H90 L100 36 H94 Z" fill="#bfe3d6" />
+-      <path d="M38 46 H82" fill="none" />
+-      <path d="M46 46 V36 Q46 33 49 33 H55 Q58 33 58 36 V46 Z" fill="#bfe3d6" />
+-      <path d="M66 46 V36 Q66 33 69 33 H75 Q78 33 78 36 V46 Z" fill="#bfe3d6" />
+-      <path d="M62 20 V46" fill="none" strokeWidth="1.8" />
+-      <circle cx={40} cy={46} r={10} fill="var(--navy)" />
+-      <circle cx={40} cy={46} r={4} fill="#e6f4ee" />
+-      <circle cx={90} cy={48} r={8} fill="var(--navy)" />
+-      <circle cx={90} cy={48} r={3} fill="#e6f4ee" />
++      <path d="M8 48 V16 Q8 9 16 9 H46 Q54 9 58 16 L68 34 L94 40 Q102 42 102 48 Z" fill="#e6f4ee" />
++      <path d="M16 18 H44 L48 31 H16 Z" fill="#bfe3d6" />
++      <path d="M53 17 L58 18 L66 31 H54 Z" fill="#bfe3d6" />
++      <circle cx="30" cy="48" r="10" fill="var(--navy)" /><circle cx="30" cy="48" r="4" fill="#e6f4ee" />
++      <circle cx="92" cy="48" r="7" fill="var(--navy)" /><circle cx="92" cy="48" r="2.8" fill="#e6f4ee" />
+     </g>
+   ),
+   lorry: (
+     <g>
+-      <rect x={8} y={16} width={56} height={28} rx={3} fill="#e6f4ee" />
+-      <path d="M20 16 V44 M32 16 V44 M44 16 V44" fill="none" strokeWidth="1.4" opacity=".35" />
+-      <path d="M68 44 V24 Q68 20 72 20 H88 Q92 20 94 24 L102 34 H108 Q110 34 110 38 V44 Z" fill="#e6f4ee" />
+-      <path d="M74 24 H88 L96 34 H74 Z" fill="#bfe3d6" />
+-      <circle cx={24} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={24} cy={47} r={3.6} fill="#e6f4ee" />
+-      <circle cx={54} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={54} cy={47} r={3.6} fill="#e6f4ee" />
+-      <circle cx={94} cy={47} r={9} fill="var(--navy)" />
+-      <circle cx={94} cy={47} r={3.6} fill="#e6f4ee" />
++      <rect x="8" y="14" width="56" height="28" rx="3" fill="#e6f4ee" />
++      <path d="M20 14 V42 M32 14 V42 M44 14 V42" fill="none" strokeWidth="1.4" opacity=".35" />
++      <path d="M68 42 V22 Q68 18 72 18 H88 Q92 18 94 22 L102 32 H108 Q110 32 110 36 V42 Z" fill="#e6f4ee" />
++      <path d="M74 22 H88 L96 32 H74 Z" fill="#bfe3d6" />
++      <circle cx="24" cy="44" r="9" fill="var(--navy)" /><circle cx="24" cy="44" r="3.6" fill="#e6f4ee" />
++      <circle cx="54" cy="44" r="9" fill="var(--navy)" /><circle cx="54" cy="44" r="3.6" fill="#e6f4ee" />
++      <circle cx="94" cy="44" r="9" fill="var(--navy)" /><circle cx="94" cy="44" r="3.6" fill="#e6f4ee" />
+     </g>
+   ),
+ };
+ 
+-function publicAsset(path) {
+-  return `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
+-}
+-
+-function Icon({ name, size = 20, className = '' }) {
+-  return (
+-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+-      {(iconPaths[name] || iconPaths.info).map((path) => <path key={path} d={path} />)}
+-    </svg>
+-  );
+-}
++const heroVehicles = [
++  { type: 'car', label: 'Motor vehicle' },
++  { type: 'van', label: 'Motor van' },
++  { type: 'motorcycle', label: 'Motor cycle' },
++  { type: 'tuktuk', label: 'Tuk-tuk' },
++  { type: 'lorry', label: 'Lorry' },
++];
+ 
+ function VehicleArt({ type }) {
+   return (
+@@ -155,6 +139,7 @@ function Brand({ footer = false }) {
+       <div className="brand-copy">
+         <strong>Third Wave</strong>
+         <span>Solutions</span>
++        <small className="brand-tagline">We allow you to compare and choose your best insurer and price</small>
+       </div>
+     </div>
+   );
+@@ -224,9 +209,10 @@ const carBodyIndex = buildBodyIndex(vehicleData.carModelBodyTypes);
+ const motorcycleBodyIndex = buildBodyIndex(vehicleData.motorcycleModelBodyTypes);
+ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+-const APPLICATIONS_BACKEND_ENDPOINT = SUPABASE_URL && SUPABASE_ANON_KEY
+-  ? `${SUPABASE_URL}/functions/v1/insurance-applications`
+-  : '';
++const APPLICATIONS_BACKEND_ENDPOINT = import.meta.env.VITE_APPLICATIONS_ENDPOINT
++  || (SUPABASE_URL && SUPABASE_ANON_KEY
++    ? `${SUPABASE_URL}/functions/v1/insurance-applications`
++    : '');
+ const WHATSAPP_NUMBER = '254101490036';
+ 
+ function initialForm() {
+@@ -435,29 +421,27 @@ export default function App() {
+   };
+ 
+   const isMotorcycle = certificate === 'Type D - Motor Cycle' || certificate === 'Type D - PSV';
++  const isTukTuk = form.vehicleClass === 'Tuk Tuk Commercial';
+   const bodyMode = isMotorcycle ? 'motorcycle' : ['Type B - Commercial Vehicle', 'Type C - Private Car'].includes(certificate) ? 'vehicle' : 'text';
+-  const bodyOptions = bodyMode === 'motorcycle' ? vehicleData.motorcycleBodyTypes : vehicleData.motorVehicleBodyTypes;
+-  const bodyIndex = isMotorcycle ? motorcycleBodyIndex : carBodyIndex;
+-  const allMakes = isMotorcycle ? Object.keys(vehicleData.motorcycleModels) : vehicleData.carMakes;
+-  const allModels = isMotorcycle ? vehicleData.motorcycleModels : vehicleData.carModels;
+-  const bodySelected = bodyMode !== 'text' && form.bodyType && form.bodyType !== 'Other';
+-  const bodyBlocked = bodyMode !== 'text' && !form.bodyType;
+-  const makes = bodySelected
+-    ? allMakes.filter((make) => Object.values(bodyIndex[make] || {}).some((bodies) => bodies.includes(form.bodyType)))
+-    : allMakes;
+-  const displayedMakes = bodySelected && makes.length ? makes : allMakes;
++  const useMotorcycleCatalog = bodyMode === 'motorcycle' || isTukTuk;
++  const bodyOptions = useMotorcycleCatalog ? vehicleData.motorcycleBodyTypes : vehicleData.motorVehicleBodyTypes;
++  const bodyIndex = useMotorcycleCatalog ? motorcycleBodyIndex : carBodyIndex;
++  const allMakes = useMotorcycleCatalog ? Object.keys(vehicleData.motorcycleModels) : vehicleData.carMakes;
++  const allModels = useMotorcycleCatalog ? vehicleData.motorcycleModels : vehicleData.carModels;
++  const tukTukBodies = ['Tricycle (tuk-tuk)', 'Electric tricycle'].filter((body) => bodyOptions.includes(body));
+   const modelsForMake = form.vehicleMake && form.vehicleMake !== 'Other' ? (allModels[form.vehicleMake] || []) : [];
+-  const models = bodySelected ? modelsForMake.filter((model) => (bodyIndex[form.vehicleMake]?.[model] || []).includes(form.bodyType)) : modelsForMake;
++  const bodiesForModel = (make, model) => {
++    if (bodyMode === 'text' || !make || make === 'Other' || !model || model === 'Other') return [];
++    return (bodyIndex[make]?.[model] || []).filter((body) => bodyOptions.includes(body));
++  };
++  const matchedBodies = bodiesForModel(form.vehicleMake, form.vehicleModel);
++  const bodySelectOptions = isTukTuk ? (matchedBodies.length ? matchedBodies : tukTukBodies) : bodyOptions;
+ 
+   const handleBodyType = (value) => {
+     setForm((previous) => ({
+       ...previous,
+       bodyType: value,
+       bodyTypeOther: value === 'Other' ? previous.bodyTypeOther : '',
+-      vehicleMake: '',
+-      vehicleMakeOther: '',
+-      vehicleModel: '',
+-      vehicleModelOther: '',
+     }));
+   };
+   const handleMake = (value) => {
+@@ -467,9 +451,20 @@ export default function App() {
+       vehicleMakeOther: value === 'Other' ? previous.vehicleMakeOther : '',
+       vehicleModel: value === 'Other' ? 'Other' : '',
+       vehicleModelOther: '',
++      bodyType: '',
++      bodyTypeOther: '',
+     }));
+   };
+-  const handleModel = (value) => setForm((previous) => ({ ...previous, vehicleModel: value, vehicleModelOther: value === 'Other' ? previous.vehicleModelOther : '' }));
++  const handleModel = (value) => setForm((previous) => {
++    const matchedBodies = bodiesForModel(previous.vehicleMake, value);
++    return {
++      ...previous,
++      vehicleModel: value,
++      vehicleModelOther: value === 'Other' ? previous.vehicleModelOther : '',
++      bodyType: matchedBodies[0] || '',
++      bodyTypeOther: '',
++    };
++  });
+ 
+   const handleLogBookChange = async (event) => {
+     const file = event.target.files?.[0];
+@@ -488,10 +483,9 @@ export default function App() {
+     setLogBookReading(true);
+     setLogBookStatus({ type: 'info', message: 'Reading your log book. This can take a few seconds…' });
+     try {
+-      const { readLogBookText } = await import('./logbookOcr.js');
+       const text = await readLogBookText(file);
+       if (logBookRunRef.current !== runId) return;
+-      const updates = buildLogBookUpdates(parseLogBookText(text), certificate, { showPassengers });
++      const updates = buildLogBookUpdates(parseLogBookText(text), certificate, { showPassengers, vehicleClass: form.vehicleClass });
+       if (!Object.keys(updates).length) {
+         setLogBookStatus({ type: 'warning', message: 'We could not read the details from this file. Please fill in the fields below by hand.' });
+       } else {
+@@ -630,7 +624,6 @@ export default function App() {
+         <section className="hero">
+           <div className="hero-inner">
+             <div className="hero-copy">
+-              <span className="eyebrow hero-eyebrow"><Icon name="spark" size={15} /> Motor insurance, made clearer</span>
+               <h1>One vehicle.<br /><span>Every cover.</span> Best price.</h1>
+               <p>Compare motor insurance options from trusted Kenyan insurers, all in one place. Enter your vehicle details and choose the cover that works for you.</p>
+               <div className="hero-actions">
+@@ -733,27 +726,10 @@ export default function App() {
+                 <Field label="Chassis Number" htmlFor="chassisNumber" required>
+                   <input id="chassisNumber" name="Chassis_Number" value={form.chassisNumber} onChange={(event) => updateField('chassisNumber', event.target.value)} required placeholder="Chassis number" />
+                 </Field>
+-                <Field label="Body Type" htmlFor={bodyMode === 'text' ? 'bodyType' : 'bodyTypeSelect'} required>
+-                  {bodyMode === 'text' ? (
+-                    <input id="bodyType" name="Body_Type" value={form.bodyType} onChange={(event) => handleBodyType(event.target.value)} required placeholder="Write the body type from your log book" />
+-                  ) : (
+-                    <select id="bodyTypeSelect" name="Body_Type" value={form.bodyType} onChange={(event) => handleBodyType(event.target.value)} required={form.bodyType !== 'Other'} disabled={false}>
+-                      <option value="">-- Select body type --</option>
+-                      {bodyOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+-                      <option value="Other">Other (not listed)</option>
+-                    </select>
+-                  )}
+-                  <small className="field-help">Choose the body type first — make and model lists will show matching vehicles.</small>
+-                </Field>
+-                {bodyMode !== 'text' && form.bodyType === 'Other' && (
+-                  <Field label="Body Type Detail" htmlFor="bodyTypeOther" required>
+-                    <input id="bodyTypeOther" name="Body_Type_Other" value={form.bodyTypeOther} onChange={(event) => updateField('bodyTypeOther', event.target.value)} required placeholder="e.g. Three-wheeler passenger" />
+-                  </Field>
+-                )}
+                 <Field label="Vehicle Make" htmlFor="vehicleMake" required>
+-                  <select id="vehicleMake" name="Vehicle_Make" value={form.vehicleMake} onChange={(event) => handleMake(event.target.value)} required={!bodyBlocked && form.vehicleMake !== 'Other'} disabled={bodyBlocked}>
+-                    <option value="">{bodyBlocked ? '-- Select body type first --' : `-- Select ${isMotorcycle ? 'motorcycle' : 'vehicle'} make --`}</option>
+-                    {displayedMakes.map((make) => <option key={make} value={make}>{make}</option>)}
++                  <select id="vehicleMake" name="Vehicle_Make" value={form.vehicleMake} onChange={(event) => handleMake(event.target.value)} required={form.vehicleMake !== 'Other'}>
++                    <option value="">-- Select {isMotorcycle ? 'motorcycle' : 'vehicle'} make --</option>
++                    {allMakes.map((make) => <option key={make} value={make}>{make}</option>)}
+                     <option value="Other">Other (not listed)</option>
+                   </select>
+                 </Field>
+@@ -763,9 +739,9 @@ export default function App() {
+                   </Field>
+                 )}
+                 <Field label="Vehicle Model" htmlFor="vehicleModel" required>
+-                  <select id="vehicleModel" name="Vehicle_Model" value={form.vehicleModel} onChange={(event) => handleModel(event.target.value)} required={!bodyBlocked && !!form.vehicleMake && form.vehicleMake !== 'Other' && form.vehicleModel !== 'Other'} disabled={bodyBlocked || !form.vehicleMake || form.vehicleMake === 'Other'}>
+-                    <option value="">{!form.vehicleMake ? '-- Select vehicle make first --' : bodyBlocked ? '-- Select body type first --' : `-- Select ${isMotorcycle ? 'motorcycle' : 'vehicle'} model --`}</option>
+-                    {models.map((model) => <option key={model} value={model}>{model}</option>)}
++                  <select id="vehicleModel" name="Vehicle_Model" value={form.vehicleModel} onChange={(event) => handleModel(event.target.value)} required={!!form.vehicleMake && form.vehicleMake !== 'Other' && form.vehicleModel !== 'Other'} disabled={!form.vehicleMake || form.vehicleMake === 'Other'}>
++                    <option value="">{!form.vehicleMake ? '-- Select vehicle make first --' : form.vehicleMake === 'Other' ? '-- Not listed --' : `-- Select ${isMotorcycle ? 'motorcycle' : 'vehicle'} model --`}</option>
++                    {modelsForMake.map((model) => <option key={model} value={model}>{model}</option>)}
+                     <option value="Other">Other (not listed)</option>
+                   </select>
+                 </Field>
+@@ -774,6 +750,23 @@ export default function App() {
+                     <input id="vehicleModelOther" name="Vehicle_Model_Other" value={form.vehicleModelOther} onChange={(event) => updateField('vehicleModelOther', event.target.value)} required placeholder="Write the model exactly as shown on the log book" />
+                   </Field>
+                 )}
++                <Field label="Body Type" htmlFor={bodyMode === 'text' ? 'bodyType' : 'bodyTypeSelect'} required>
++                  {bodyMode === 'text' ? (
++                    <input id="bodyType" name="Body_Type" value={form.bodyType} onChange={(event) => handleBodyType(event.target.value)} required placeholder="Write the body type from your log book" />
++                  ) : (
++                    <select id="bodyTypeSelect" name="Body_Type" value={form.bodyType} onChange={(event) => handleBodyType(event.target.value)} required={form.bodyType !== 'Other'}>
++                      <option value="">-- Select body type --</option>
++                      {bodySelectOptions.map((option) => <option key={option} value={option}>{option}</option>)}
++                      <option value="Other">Other (not listed)</option>
++                    </select>
++                  )}
++                  <small className="field-help">{bodyMode === 'text' ? 'Write the body type from your log book.' : 'Fills in automatically from the vehicle make and model. Change it only if your log book shows a different body type.'}</small>
++                </Field>
++                {bodyMode !== 'text' && form.bodyType === 'Other' && (
++                  <Field label="Body Type Detail" htmlFor="bodyTypeOther" required>
++                    <input id="bodyTypeOther" name="Body_Type_Other" value={form.bodyTypeOther} onChange={(event) => updateField('bodyTypeOther', event.target.value)} required placeholder="e.g. Three-wheeler passenger" />
++                  </Field>
++                )}
+                 <Field label="Year of Manufacture" htmlFor="yearOfManufacture" required>
+                   <input id="yearOfManufacture" name="Year_of_Manufacture" type="number" min="1950" max={new Date().getFullYear() + 1} value={form.yearOfManufacture} onChange={(event) => updateField('yearOfManufacture', event.target.value)} required placeholder="e.g. 2020" />
+                 </Field>
+diff --git a/src/vehicleData.js b/src/vehicleData.js
+index 99fcd0c..0a74ad2 100644
+--- a/src/vehicleData.js
++++ b/src/vehicleData.js
+@@ -1515,7 +1515,8 @@ export const vehicleData = {
+       "Ntorq",
+       "Jupiter",
+       "Wego",
+-      "XL 100"
++      "XL 100",
++      "King"
+     ],
+     "Honda": [
+       "CG 125",
+@@ -1686,7 +1687,8 @@ export const vehicleData = {
+       "Beverly",
+       "MP3",
+       "Typhoon",
+-      "Zip"
++      "Zip",
++      "Ape"
+     ],
+     "Vespa": [
+       "Primavera",
+@@ -1788,6 +1790,7 @@ export const vehicleData = {
+       "Standard (commuter)": "HLX 100,Star City,Sport,Raider,XL 100",
+       "Sports": "Apache",
+       "Scooter": "Ntorq,Jupiter,Wego",
++      "Tricycle (tuk-tuk)": "King",
+       "Utility / Cargo": "HLX 100",
+       "Delivery box": "HLX 100"
+     },
+@@ -1859,7 +1862,8 @@ export const vehicleData = {
+       "Off-road / Dirt bike": "Scrambler"
+     },
+     "Piaggio": {
+-      "Scooter": "Liberty,Beverly,MP3,Typhoon,Zip"
++      "Scooter": "Liberty,Beverly,MP3,Typhoon,Zip",
++      "Tricycle (tuk-tuk)": "Ape"
+     },
+     "Vespa": {
+       "Scooter": "Primavera,Sprint,GTS,LX,SXL",
