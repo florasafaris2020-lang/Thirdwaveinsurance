@@ -1515,7 +1515,8 @@ export const vehicleData = {
       "Ntorq",
       "Jupiter",
       "Wego",
-      "XL 100"
+      "XL 100",
+      "King"
     ],
     "Honda": [
       "CG 125",
@@ -1686,7 +1687,8 @@ export const vehicleData = {
       "Beverly",
       "MP3",
       "Typhoon",
-      "Zip"
+      "Zip",
+      "Ape"
     ],
     "Vespa": [
       "Primavera",
@@ -1788,6 +1790,7 @@ export const vehicleData = {
       "Standard (commuter)": "HLX 100,Star City,Sport,Raider,XL 100",
       "Sports": "Apache",
       "Scooter": "Ntorq,Jupiter,Wego",
+      "Tricycle (tuk-tuk)": "King",
       "Utility / Cargo": "HLX 100",
       "Delivery box": "HLX 100"
     },
@@ -1859,7 +1862,8 @@ export const vehicleData = {
       "Off-road / Dirt bike": "Scrambler"
     },
     "Piaggio": {
-      "Scooter": "Liberty,Beverly,MP3,Typhoon,Zip"
+      "Scooter": "Liberty,Beverly,MP3,Typhoon,Zip",
+      "Tricycle (tuk-tuk)": "Ape"
     },
     "Vespa": {
       "Scooter": "Primavera,Sprint,GTS,LX,SXL",
