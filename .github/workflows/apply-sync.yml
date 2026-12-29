@@ -1,0 +1,33 @@
+name: Apply sync patch
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-sync.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix parser indentation and remove helper
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/logbookParser.js')
+          lines = p.read_text().split('\n')
+          for i, line in enumerate(lines):
+              if 'const passengers = Number(found.passengers.match' in line:
+                  lines[i] = '    ' + line.lstrip()
+          p.write_text('\n'.join(lines))
+          PY
+          git rm -q --ignore-unmatch .github/workflows/apply-sync.yml
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Fix log book parser indentation"
+          git push
