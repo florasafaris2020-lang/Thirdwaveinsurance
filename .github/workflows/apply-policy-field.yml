@@ -1,0 +1,23 @@
+name: Apply policy details field
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch App.jsx
+        run: python3 .github/apply-policy-field.py
+      - name: Commit and push
+        run: |
+          git config user.name "S.Lakhani"
+          git config user.email "florasafaris2020@gmail.com"
+          git add src/App.jsx
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Provide details and Policy details fields next to Sum Insured"
+          git push
