@@ -787,7 +787,7 @@ export default function App() {
                   <input id="insuredPIN" name="Insured_PIN" value={form.insuredPIN} onChange={(event) => updateField('insuredPIN', event.target.value)} required placeholder="KRA PIN" />
                 </Field>
                 <Field label="Sum Insured (Vehicle Value in KES)" htmlFor="sumInsured" required={isComprehensive} help={isComprehensive ? 'Required for Comprehensive cover.' : 'Only required for Comprehensive cover.'}>
-                  <input id="sumInsured" name="Sum_Insured" type="number" min="1" step="1000" value={form.sumInsured} onChange={(event) => updateField('sumInsured', event.target.value)} required={isComprehensive} disabled={!isComprehensive} placeholder={isComprehensive ? 'e.g. 1,000,000' : 'Not required for this cover'} />
+                  <input id="sumInsured" name="Sum_Insured" type="number" min="1" step="1" value={form.sumInsured} onChange={(event) => updateField('sumInsured', event.target.value)} required={isComprehensive} disabled={!isComprehensive} placeholder={isComprehensive ? 'e.g. 1,000,000' : 'Not required for this cover'} />
                 </Field>
                 <Field label="Provide details" htmlFor="policyStatus" required help="Say if the vehicle has an existing policy or needs a new policy.">
                   <select id="policyStatus" name="Policy_Status" value={form.policyStatus} onChange={(event) => updateField('policyStatus', event.target.value)} required>
