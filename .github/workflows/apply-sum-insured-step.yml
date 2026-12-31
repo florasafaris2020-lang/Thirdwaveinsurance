@@ -1,0 +1,33 @@
+name: Apply Sum Insured step fix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow any whole shilling amount
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/App.jsx')
+          s = p.read_text(encoding='utf-8')
+          old = 'name="Sum_Insured" type="number" min="1" step="1000"'
+          new = 'name="Sum_Insured" type="number" min="1" step="1"'
+          assert s.count(old) == 1, 'target not found once'
+          p.write_text(s.replace(old, new), encoding='utf-8')
+          print('sum insured step set to 1')
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "S.Lakhani"
+          git config user.email "florasafaris2020@gmail.com"
+          git add src/App.jsx
+          git diff --cached --quiet && exit 0
+          git commit -m "Accept round amounts in the Sum Insured box"
+          git push
