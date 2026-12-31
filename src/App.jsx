@@ -235,6 +235,8 @@ function initialForm() {
     engineNumber: '',
     insuredPIN: '',
     sumInsured: '',
+    policyStatus: '',
+    policyDetails: '',
     tonnage: 5,
     passengers: 10,
     startDate: getTodayISO(),
@@ -560,6 +562,8 @@ export default function App() {
       tonnage: showTonnage ? form.tonnage : null,
       passengers: showPassengers ? form.passengers : null,
       sumInsured: isComprehensive ? form.sumInsured : null,
+      policyStatus: form.policyStatus,
+      policyDetails: form.policyStatus === 'Existing policy' ? form.policyDetails : '',
       insurer: selectedQuote.insurerName,
       estimatedPremium: selectedQuote.price,
       startDate: form.startDate,
@@ -785,6 +789,18 @@ export default function App() {
                 <Field label="Sum Insured (Vehicle Value in KES)" htmlFor="sumInsured" required={isComprehensive} help={isComprehensive ? 'Required for Comprehensive cover.' : 'Only required for Comprehensive cover.'}>
                   <input id="sumInsured" name="Sum_Insured" type="number" min="1" step="1000" value={form.sumInsured} onChange={(event) => updateField('sumInsured', event.target.value)} required={isComprehensive} disabled={!isComprehensive} placeholder={isComprehensive ? 'e.g. 1,000,000' : 'Not required for this cover'} />
                 </Field>
+                <Field label="Provide details" htmlFor="policyStatus" required help="Say if the vehicle has an existing policy or needs a new policy.">
+                  <select id="policyStatus" name="Policy_Status" value={form.policyStatus} onChange={(event) => updateField('policyStatus', event.target.value)} required>
+                    <option value="">-- Select existing or new policy --</option>
+                    <option value="Existing policy">Existing policy</option>
+                    <option value="New policy">New policy</option>
+                  </select>
+                </Field>
+                {form.policyStatus === 'Existing policy' && (
+                  <Field label="Policy details" htmlFor="policyDetails" required help="Write the current insurer and policy number.">
+                    <input id="policyDetails" name="Policy_Details" value={form.policyDetails} onChange={(event) => updateField('policyDetails', event.target.value)} required placeholder="e.g. Current insurer and policy number" />
+                  </Field>
+                )}
               </div>
 
               {form.cover === 'privateComp' && (
