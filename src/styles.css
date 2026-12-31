@@ -102,8 +102,8 @@ img { max-width: 100%; }
 .button-primary { color: #fff; background: var(--green); box-shadow: 0 6px 14px rgba(8,123,98,.16); }
 .button-primary:hover { background: var(--green-dark); box-shadow: 0 8px 20px rgba(8,123,98,.22); }
 .button-primary:disabled { cursor: wait; opacity: .65; transform: none; }
-.button-quiet { color: var(--navy); background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); }
-.button-quiet:hover { background: rgba(255,255,255,.15); }
+.button-quiet { color: #fff; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.45); }
+.button-quiet:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.65); }
 .button-light { color: var(--navy); background: #fff; }
 .button-light:hover { background: var(--green-light); }
 .button-full { width: 100%; }
